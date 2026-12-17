@@ -9,6 +9,18 @@ export interface AccuracyBucket {
   hitRatePct: number | null
 }
 
+// One slice of graded picks (a market or a side). Profit is in units — 1 unit risked per
+// pick — over only the picks whose price is known (`priced`).
+export interface AccuracySlice {
+  label: string
+  graded: number
+  hits: number
+  hitRatePct: number | null
+  priced: number
+  units: number
+  roiPct: number | null
+}
+
 export interface AccuracyResponse {
   totalSnapshots: number
   gradedSnapshots: number
@@ -16,6 +28,11 @@ export interface AccuracyResponse {
   overallHits: number
   overallHitRatePct: number | null
   buckets: AccuracyBucket[]
+  pricedSnapshots: number
+  units: number
+  roiPct: number | null
+  bySide: AccuracySlice[]
+  byMarket: AccuracySlice[]
 }
 
 export function useAccuracy() {

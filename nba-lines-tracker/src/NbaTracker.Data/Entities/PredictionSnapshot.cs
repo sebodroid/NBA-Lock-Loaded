@@ -17,6 +17,7 @@ public class PredictionSnapshot
     public BetSide Side { get; set; }             // Over or Under — which direction this snapshot predicted
     public decimal Line { get; set; }
     public decimal ConfidencePct { get; set; }   // whatever headline number Hot Bets showed at the time
+    public int? Odds { get; set; }               // American odds for Side at snapshot time — null on rows from before this was recorded
     public DateTime CreatedAt { get; set; }
 
     public Game Game { get; set; } = null!;

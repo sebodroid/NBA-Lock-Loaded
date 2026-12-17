@@ -1,6 +1,55 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
-import { useAccuracy, type AccuracyBucket } from '@/api/accuracy'
+import { useAccuracy, type AccuracyBucket, type AccuracySlice } from '@/api/accuracy'
+
+// Sign carries the meaning (not color alone); color just reinforces it.
+function profitClass(units: number): string {
+  if (units > 0) return 'text-green-600 dark:text-green-400'
+  if (units < 0) return 'text-red-600 dark:text-red-400'
+  return 'text-muted-foreground'
+}
+
+function formatUnits(units: number): string {
+  return `${units > 0 ? '+' : ''}${units.toFixed(2)}u`
+}
+
+function SliceTable({ title, slices }: { title: string; slices: AccuracySlice[] }) {
+  if (slices.length === 0) return null
+  return (
+    <Card className="mt-4">
+      <CardContent className="p-4">
+        <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2">{title}</p>
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="text-left font-medium pb-1"></th>
+              <th className="text-right font-medium pb-1">Record</th>
+              <th className="text-right font-medium pb-1">Hit %</th>
+              <th className="text-right font-medium pb-1">Profit</th>
+              <th className="text-right font-medium pb-1">ROI</th>
+            </tr>
+          </thead>
+          <tbody>
+            {slices.map(s => (
+              <tr key={s.label} className="border-t border-border/50">
+                <td className="py-1">{s.label}</td>
+                <td className="py-1 text-right tabular-nums">{s.hits}-{s.graded - s.hits}</td>
+                <td className="py-1 text-right tabular-nums">{s.hitRatePct ?? '–'}{s.hitRatePct !== null && '%'}</td>
+                <td className={`py-1 text-right tabular-nums font-medium ${profitClass(s.units)}`}
+                    title={`Over ${s.priced} picks with a known price`}>
+                  {s.priced > 0 ? formatUnits(s.units) : '–'}
+                </td>
+                <td className={`py-1 text-right tabular-nums ${profitClass(s.units)}`}>
+                  {s.roiPct !== null ? `${s.roiPct > 0 ? '+' : ''}${s.roiPct}%` : '–'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  )
+}
 
 // Calibration color is NOT the same rule as AtsCell's 50%-midpoint green/red — every
 // bucket here starts at 65%+ by construction (nothing weaker ever gets snapshotted), so
@@ -74,10 +123,18 @@ export function AccuracyPage() {
       {data && (
         <>
           <Card className="mb-4">
-            <CardContent className="p-4 grid grid-cols-3 gap-3 text-center">
+            <CardContent className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
               <div>
                 <p className="text-2xl font-bold">{data.overallHitRatePct ?? '–'}{data.overallHitRatePct !== null && '%'}</p>
                 <p className="text-[11px] text-muted-foreground">Overall hit rate</p>
+              </div>
+              <div title={`1 unit risked per pick, over ${data.pricedSnapshots} picks with a known price`}>
+                <p className={`text-2xl font-bold ${profitClass(data.units)}`}>
+                  {data.pricedSnapshots > 0 ? formatUnits(data.units) : '–'}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Profit{data.roiPct !== null && ` · ${data.roiPct > 0 ? '+' : ''}${data.roiPct}% ROI`}
+                </p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{data.gradedSnapshots}</p>
@@ -95,11 +152,15 @@ export function AccuracyPage() {
               No picks recorded yet — this starts filling in the next time Hot Bets runs.
             </p>
           ) : (
-            <Card>
-              <CardContent className="p-4 space-y-4">
-                {data.buckets.map(b => <BucketBar key={b.range} bucket={b} />)}
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardContent className="p-4 space-y-4">
+                  {data.buckets.map(b => <BucketBar key={b.range} bucket={b} />)}
+                </CardContent>
+              </Card>
+              <SliceTable title="Over vs. Under" slices={data.bySide} />
+              <SliceTable title="By market" slices={data.byMarket} />
+            </>
           )}
         </>
       )}

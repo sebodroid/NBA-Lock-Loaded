@@ -29,6 +29,10 @@ builder.Services.AddScoped<AiPreviewService>();
 // EmailService — sends password-reset emails
 builder.Services.AddScoped<EmailService>();
 
+// Records Hot Bets picks every few hours so the accuracy tracker keeps collecting data
+// even when nobody has the app open
+builder.Services.AddHostedService<PredictionSnapshotService>();
+
 // JWT bearer authentication
 // ASP.NET Core maps env var JWT__Secret -> config key JWT:Secret via __ separator
 var jwtSecret = builder.Configuration["JWT:Secret"]

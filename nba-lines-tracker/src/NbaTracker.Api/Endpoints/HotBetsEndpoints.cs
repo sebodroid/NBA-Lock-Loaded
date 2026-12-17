@@ -250,6 +250,7 @@ public static class HotBetsEndpoints
                 Side = side,
                 Line = c.Estimate.Line,
                 ConfidencePct = c.DisplayHitRatePct,
+                Odds = side == BetSide.Over ? c.Estimate.OverOdds : c.Estimate.UnderOdds,
                 CreatedAt = DateTime.UtcNow
             });
             existing.Add(key);   // guards against duplicate candidates within this same batch
