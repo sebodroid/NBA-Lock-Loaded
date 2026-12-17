@@ -27,6 +27,10 @@ public static class HotBetsEndpoints
     // z=1.96 ~ 95% confidence — the standard choice, not tuned for this app specifically.
     private const double WilsonZ = 1.96;
 
+    // Never recommend anything priced worse than -300: a "safe" -1000 pays almost nothing
+    // and only looks useful stacked into a parlay. Internal so Parlays applies the same cap.
+    internal const int MaxFavoriteOdds = -300;
+
     public static void Map(RouteGroupBuilder group)
     {
         group.MapGet("/", GetHotBetsAsync);
@@ -139,7 +143,9 @@ public static class HotBetsEndpoints
 
                 // Only recommend a side a sportsbook actually offers — Anytime TD (and often
                 // sacks) is posted "Yes"-only, so its Under has no price and can't be bet.
-                if ((isOver ? estimate.OverOdds : estimate.UnderOdds) is null) return null;
+                var sideOdds = isOver ? estimate.OverOdds : estimate.UnderOdds;
+                if (sideOdds is null) return null;
+                if (sideOdds < MaxFavoriteOdds) return null;
 
                 decimal? pct = isOver ? overPct : overPct is decimal op ? 100m - op : null;
                 if (pct is null || pct < MinHitRatePct) return null;

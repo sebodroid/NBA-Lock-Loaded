@@ -185,7 +185,7 @@ public static class ParlayEndpoints
             if (direction is null) continue;
 
             var odds = direction == "Over" ? game.GameLine!.OverOdds : game.GameLine!.UnderOdds;
-            if (odds is null) continue;
+            if (odds is null || odds < HotBetsEndpoints.MaxFavoriteOdds) continue;
 
             legs.Add(new ParlayLeg(
                 "Total",
