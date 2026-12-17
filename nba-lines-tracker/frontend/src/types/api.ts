@@ -271,6 +271,9 @@ export interface HotBetEntry {
   displayHitRatePct: number
   displayHitCount: number
   confidencePct: number
+  // How the app's own past picks on this market + side have graded out
+  trackRecordHits: number
+  trackRecordGraded: number
   injuryStatus: InjuryStatus
   injuryNote: string | null
 }

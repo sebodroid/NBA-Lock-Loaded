@@ -109,6 +109,11 @@ public record HotBetEntry(
     // re-derive it and risk getting the Over/Under complement wrong.
     decimal ConfidencePct,
 
+    // How our own past picks on this exact market + side have graded out — the app's
+    // track record on this TYPE of bet, independent of this player's history.
+    int TrackRecordHits,
+    int TrackRecordGraded,
+
     string? InjuryStatus,
     string? InjuryNote
 );

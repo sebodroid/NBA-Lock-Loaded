@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NbaTracker.Api.Models;
+using NbaTracker.Api.Services;
 using NbaTracker.Data;
 using NbaTracker.Data.Entities;
 
@@ -39,26 +40,18 @@ public static class AccuracyEndpoints
         // Anytime TD is posted Yes-only, so an Under on it was never a bet anyone could
         // place — those snapshots came from a since-fixed bug and are left out entirely
         // rather than deleted, so they can't inflate the numbers.
+        await PredictionGrader.GradePendingAsync(db, ct);
+
         var snapshots = await db.PredictionSnapshots
-            .Include(p => p.Game)
             .Where(p => p.Sport == sport
                      && !(p.Side == BetSide.Under && p.MarketKey == "player_anytime_td"))
             .ToListAsync(ct);
 
-        int pending = 0;
-        var graded = new List<GradedPick>();
-
-        foreach (var snap in snapshots)
-        {
-            if (snap.Game.Status != "FINAL") { pending++; continue; }
-
-            var actual = await PropStatResolver.GetGameValueAsync(db, snap.PlayerId, snap.GameId, snap.MarketKey, ct);
-            if (actual is null) { pending++; continue; }   // shouldn't happen for a FINAL game, but don't guess
-
-            bool over = actual > snap.Line;
-            bool hit = snap.Side == BetSide.Over ? over : !over;
-            graded.Add(new GradedPick(snap.Side.ToString(), snap.MarketKey, snap.ConfidencePct, hit, snap.Odds));
-        }
+        int pending = snapshots.Count(s => s.Hit is null);
+        var graded = snapshots
+            .Where(s => s.Hit is not null)
+            .Select(s => new GradedPick(s.Side.ToString(), s.MarketKey, s.ConfidencePct, s.Hit!.Value, s.Odds))
+            .ToList();
 
         var bucketResponses = Buckets.Select(b =>
         {

@@ -42,17 +42,32 @@ public static class HotBetsEndpoints
     // games observed, the more the true rate could plausibly be lower than what's been seen
     // so far, and this discounts for that automatically rather than needing a hand-picked
     // games-played cutoff. https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval
-    private static decimal WilsonLowerBoundPct(int hits, int n)
+    private static decimal WilsonLowerBoundPct(int hits, int n) => WilsonBoundPct(hits, n, -1);
+    private static decimal WilsonUpperBoundPct(int hits, int n) => WilsonBoundPct(hits, n, +1);
+
+    private static decimal WilsonBoundPct(int hits, int n, int sign)
     {
-        if (n <= 0) return 0m;
+        if (n <= 0) return sign < 0 ? 0m : 100m;
         double p = (double)hits / n;
         double z2 = WilsonZ * WilsonZ;
         double denominator = 1 + z2 / n;
         double center = p + z2 / (2 * n);
         double margin = WilsonZ * Math.Sqrt(p * (1 - p) / n + z2 / (4.0 * n * n));
-        double lower = Math.Clamp((center - margin) / denominator, 0, 1);
-        return (decimal)(lower * 100);
+        double bound = Math.Clamp((center + sign * margin) / denominator, 0, 1);
+        return (decimal)(bound * 100);
     }
+
+    // Hit rate a bet at these odds needs just to break even: -110 needs 52.4%, -200 needs 66.7%.
+    private static decimal BreakEvenPct(int americanOdds) => americanOdds < 0
+        ? 100m * -americanOdds / (-americanOdds + 100m)
+        : 100m * 100m / (americanOdds + 100m);
+
+    // The self-correcting part: once our own graded picks on a market + side are numerous
+    // enough, a type of bet whose BEST plausible hit rate (Wilson upper bound) is still below
+    // what this pick needs to break even has proven to lose money — not a cold streak, a
+    // losing bet type — and stops being recommended. Using the upper bound keeps this
+    // conservative: a merely unlucky stretch never shuts a market off.
+    private const int MinTrackRecordPicks = 8;
 
     // GET /api/{sport}/hot-bets?limit=10 — this week's best player-prop bets by estimated
     // hit rate, ranked across every upcoming game at once. Reuses the same per-prop
@@ -119,6 +134,13 @@ public static class HotBetsEndpoints
         var leagueCache = new Dictionary<string, PlayerEndpoints.LeagueAllowedContext>();
         var statsCache = new Dictionary<string, Dictionary<int, List<(DateOnly GameDate, decimal Value)>>>();
 
+        var trackRecords = (await db.PredictionSnapshots
+                .Where(p => p.Sport == sport && p.Hit != null)
+                .GroupBy(p => new { p.MarketKey, p.Side })
+                .Select(g => new { g.Key.MarketKey, g.Key.Side, Hits = g.Count(p => p.Hit == true), Graded = g.Count() })
+                .ToListAsync(ct))
+            .ToDictionary(r => (r.MarketKey, r.Side.ToString()), r => (r.Hits, r.Graded));
+
         var confirmed = new List<HotBetEntry>();
         var developing = new List<HotBetEntry>();
         foreach (var line in lines)
@@ -171,6 +193,11 @@ public static class HotBetsEndpoints
                         && estimate.OpportunityAvg < opportunityFloor) return null;
                 }
 
+                trackRecords.TryGetValue((line.MarketKey, side), out var record);
+                if (record.Graded >= MinTrackRecordPicks
+                    && WilsonUpperBoundPct(record.Hits, record.Graded) < BreakEvenPct(sideOdds.Value))
+                    return null;
+
                 var hits = isOver ? overHits : estimate.GamesWithData - overHits;
                 var confidence = WilsonLowerBoundPct(hits, estimate.GamesWithData);
 
@@ -186,6 +213,8 @@ public static class HotBetsEndpoints
                     pct.Value,
                     hits,
                     confidence,
+                    record.Hits,
+                    record.Graded,
                     injury.Status,
                     injury.Note
                 );

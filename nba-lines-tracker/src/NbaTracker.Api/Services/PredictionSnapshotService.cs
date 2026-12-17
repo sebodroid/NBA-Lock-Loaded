@@ -22,6 +22,9 @@ public class PredictionSnapshotService(
             {
                 using var scope = scopes.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<NbaTrackerDbContext>();
+
+                // Grade first so this pass's picks are filtered against an up-to-date track record.
+                await PredictionGrader.GradePendingAsync(db, ct);
                 var picks = await HotBetsEndpoints.GetRankedCandidatesAsync("nfl", db, ct);
                 log.LogInformation("Prediction snapshot pass complete: {Count} confirmed picks", picks.Count);
             }

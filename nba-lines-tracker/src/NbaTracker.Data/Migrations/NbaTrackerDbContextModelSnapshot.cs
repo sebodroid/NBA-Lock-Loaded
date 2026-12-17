@@ -567,6 +567,9 @@ namespace NbaTracker.Data.Migrations
                     b.Property<int>("GameId")
                         .HasColumnType("integer");
 
+                    b.Property<bool?>("Hit")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("Line")
                         .HasColumnType("numeric");
 

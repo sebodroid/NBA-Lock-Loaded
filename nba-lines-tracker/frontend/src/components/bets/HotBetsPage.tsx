@@ -62,6 +62,12 @@ function HotBetCard({ hb, developing }: { hb: HotBetEntry; developing: boolean }
             : e.estimatedHitRatePct !== null ? ' (opponent-adjusted)' : ''}
         </p>
 
+        {hb.trackRecordGraded > 0 && (
+          <p className="text-xs text-muted-foreground" title="How the app's own past picks on this type of bet have graded out">
+            Our past {hb.side}s on {e.marketLabel}: {hb.trackRecordHits}-{hb.trackRecordGraded - hb.trackRecordHits}
+          </p>
+        )}
+
         {developing && (
           <p className="text-xs text-muted-foreground italic">
             Only {e.gamesWithData} games of history — the percentage could move a lot with the
@@ -112,6 +118,8 @@ export function HotBetsPage() {
         side the data actually supports. Ranked by a confidence bound that discounts small
         samples, not the raw percentage — a player who's cleared the line in their only 2 games
         won't outrank one who's cleared it 6 of 8 times, even though both can show a high number.
+        Nothing priced worse than -300 is shown, and any type of bet that our own graded
+        picks have proven loses money is dropped automatically.
       </p>
 
       {isLoading && (
