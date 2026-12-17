@@ -48,6 +48,47 @@ public static class AccuracyEndpoints
             .ToListAsync(ct);
 
         int pending = snapshots.Count(s => s.Hit is null);
+
+        // Closing line value: did the market move toward our pick after we made it? The
+        // closing price is the last one recorded for the prop (props stop being posted at
+        // kickoff). Beating the close consistently is the most reliable early sign that
+        // picks have a real edge — it shows up long before win/loss stops being noise.
+        var gameIds = snapshots.Select(s => s.GameId).Distinct().ToList();
+        var lastSeen = db.PlayerPropLineHistories
+            .Where(h => gameIds.Contains(h.GameId))
+            .GroupBy(h => new { h.GameId, h.PlayerId, h.MarketKey })
+            .Select(g => new { g.Key.GameId, g.Key.PlayerId, g.Key.MarketKey, RecordedAt = g.Max(h => h.RecordedAt) });
+        var closers = (await db.PlayerPropLineHistories
+                .Join(lastSeen,
+                    h => new { h.GameId, h.PlayerId, h.MarketKey, h.RecordedAt },
+                    l => new { l.GameId, l.PlayerId, l.MarketKey, l.RecordedAt },
+                    (h, _) => new { h.GameId, h.PlayerId, h.MarketKey, h.Line, h.OverOdds, h.UnderOdds })
+                .ToListAsync(ct))
+            .GroupBy(c => (c.GameId, c.PlayerId, c.MarketKey))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        int beatClose = 0, lostClose = 0, evenClose = 0;
+        foreach (var s in snapshots.Where(s => s.Odds is not null && s.Hit is not null))
+        {
+            if (!closers.TryGetValue((s.GameId, s.PlayerId, s.MarketKey), out var close)) continue;
+            bool isOver = s.Side == BetSide.Over;
+            int? closeOdds = isOver ? close.OverOdds : close.UnderOdds;
+
+            int verdict;   // +1 beat, -1 lost, 0 even
+            if (close.Line != s.Line)
+                verdict = (close.Line > s.Line) == isOver ? 1 : -1;
+            else if (closeOdds is null)
+                continue;
+            else
+            {
+                var shift = ImpliedPct(closeOdds.Value) - ImpliedPct(s.Odds!.Value);
+                verdict = shift >= 1m ? 1 : shift <= -1m ? -1 : 0;
+            }
+
+            if (verdict > 0) beatClose++;
+            else if (verdict < 0) lostClose++;
+            else evenClose++;
+        }
         var graded = snapshots
             .Where(s => s.Hit is not null)
             .Select(s => new GradedPick(s.Side.ToString(), s.MarketKey, s.ConfidencePct, s.Hit!.Value, s.Odds, s.LineMove))
@@ -89,7 +130,8 @@ public static class AccuracyEndpoints
             snapshots.Count, graded.Count, pending, overall.Hits, overall.HitRatePct,
             bucketResponses,
             overall.Priced, overall.Units, overall.RoiPct,
-            bySide, byMarket, byLineMove
+            bySide, byMarket, byLineMove,
+            beatClose, lostClose, evenClose
         ));
     }
 
@@ -103,6 +145,11 @@ public static class AccuracyEndpoints
             priced.Count, Math.Round(units, 2),
             priced.Count > 0 ? Math.Round(100m * units / priced.Count, 1) : null);
     }
+
+    // Implied probability of American odds, in percent: -110 is 52.4, +150 is 40.
+    private static decimal ImpliedPct(int americanOdds) => americanOdds < 0
+        ? 100m * -americanOdds / (-americanOdds + 100m)
+        : 100m * 100m / (americanOdds + 100m);
 
     // Profit on a 1-unit stake at American odds: +150 wins 1.5, -150 wins 0.667.
     private static decimal WinUnits(int americanOdds) =>

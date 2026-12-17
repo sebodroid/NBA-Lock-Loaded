@@ -32,5 +32,11 @@ public record AccuracyResponse(
     decimal? RoiPct,
     List<AccuracySlice> BySide,
     List<AccuracySlice> ByMarket,
-    List<AccuracySlice> ByLineMove
+    List<AccuracySlice> ByLineMove,
+
+    // Closing line value: picks whose line/price moved toward us by kickoff (beat), away
+    // from us (lost), or didn't meaningfully move (even).
+    int BeatClose,
+    int LostClose,
+    int EvenClose
 );

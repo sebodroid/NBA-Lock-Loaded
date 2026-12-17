@@ -34,6 +34,10 @@ export interface AccuracyResponse {
   bySide: AccuracySlice[]
   byMarket: AccuracySlice[]
   byLineMove: AccuracySlice[]
+  // Closing line value: did the line/price move toward our pick by kickoff?
+  beatClose: number
+  lostClose: number
+  evenClose: number
 }
 
 export function useAccuracy() {

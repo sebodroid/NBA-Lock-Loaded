@@ -147,6 +147,31 @@ export function AccuracyPage() {
             </CardContent>
           </Card>
 
+          {data.beatClose + data.lostClose + data.evenClose > 0 && (() => {
+            const decided = data.beatClose + data.lostClose
+            const beatPct = decided > 0 ? Math.round((100 * data.beatClose) / decided) : null
+            return (
+              <Card className="mb-4">
+                <CardContent className="p-4">
+                  <div className="flex items-baseline justify-between">
+                    <p className="text-sm font-medium">Beat the closing line</p>
+                    <p className={`text-xl font-bold tabular-nums ${
+                      beatPct === null ? '' : beatPct >= 50 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                    }`}>
+                      {beatPct !== null ? `${beatPct}%` : '–'}
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {data.beatClose} beat · {data.lostClose} lost · {data.evenClose} no move. Did the line move
+                    toward our pick by kickoff? Pros track this over win/loss because it shows a real
+                    edge much sooner — consistently beating the close (above 50%) is the strongest early
+                    sign the picks are sharp.
+                  </p>
+                </CardContent>
+              </Card>
+            )
+          })()}
+
           {data.totalSnapshots === 0 ? (
             <p className="text-sm text-muted-foreground italic">
               No picks recorded yet — this starts filling in the next time Hot Bets runs.
