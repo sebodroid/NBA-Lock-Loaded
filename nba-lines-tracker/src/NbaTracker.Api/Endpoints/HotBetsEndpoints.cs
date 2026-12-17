@@ -69,6 +69,9 @@ public static class HotBetsEndpoints
     // conservative: a merely unlucky stretch never shuts a market off.
     private const int MinTrackRecordPicks = 8;
 
+    // Minimum implied-probability change (percentage points) for a price-only move to count.
+    private const decimal MinPriceMovePct = 2m;
+
     // GET /api/{sport}/hot-bets?limit=10 — this week's best player-prop bets by estimated
     // hit rate, ranked across every upcoming game at once. Reuses the same per-prop
     // estimate PlayerEndpoints computes for a player card or a game's prop list — this
@@ -141,6 +144,21 @@ public static class HotBetsEndpoints
                 .ToListAsync(ct))
             .ToDictionary(r => (r.MarketKey, r.Side.ToString()), r => (r.Hits, r.Graded));
 
+        // Opening price for every prop on this slate: the first history row per prop.
+        var gameIds = lines.Select(l => l.GameId).Distinct().ToList();
+        var firstSeen = db.PlayerPropLineHistories
+            .Where(h => gameIds.Contains(h.GameId))
+            .GroupBy(h => new { h.GameId, h.PlayerId, h.MarketKey })
+            .Select(g => new { g.Key.GameId, g.Key.PlayerId, g.Key.MarketKey, RecordedAt = g.Min(h => h.RecordedAt) });
+        var openers = (await db.PlayerPropLineHistories
+                .Join(firstSeen,
+                    h => new { h.GameId, h.PlayerId, h.MarketKey, h.RecordedAt },
+                    f => new { f.GameId, f.PlayerId, f.MarketKey, f.RecordedAt },
+                    (h, _) => new { h.GameId, h.PlayerId, h.MarketKey, h.Line, h.OverOdds, h.UnderOdds })
+                .ToListAsync(ct))
+            .GroupBy(o => (o.GameId, o.PlayerId, o.MarketKey))
+            .ToDictionary(g => g.Key, g => g.First());
+
         var confirmed = new List<HotBetEntry>();
         var developing = new List<HotBetEntry>();
         foreach (var line in lines)
@@ -198,6 +216,25 @@ public static class HotBetsEndpoints
                     && WilsonUpperBoundPct(record.Hits, record.Graded) < BreakEvenPct(sideOdds.Value))
                     return null;
 
+                // Market movement since open, read relative to this side. A line change is
+                // the stronger signal (Over 3.5 -> 4.5 means books are taking Over money);
+                // with the line unchanged, the price itself moving 2+ points of implied
+                // probability counts — smaller wiggles are mostly the best-price book
+                // changing between syncs, not real money.
+                openers.TryGetValue((line.GameId, line.PlayerId, line.MarketKey), out var opener);
+                var openingOdds = opener is null ? null : isOver ? opener.OverOdds : opener.UnderOdds;
+                string? lineMove = opener is null ? null : "none";
+                if (opener is not null && opener.Line != line.Line)
+                {
+                    bool lineUp = line.Line > opener.Line;
+                    lineMove = isOver == lineUp ? "with" : "against";
+                }
+                else if (openingOdds is int oo)
+                {
+                    var shift = BreakEvenPct(sideOdds.Value) - BreakEvenPct(oo);
+                    if (Math.Abs(shift) >= MinPriceMovePct) lineMove = shift > 0 ? "with" : "against";
+                }
+
                 var hits = isOver ? overHits : estimate.GamesWithData - overHits;
                 var confidence = WilsonLowerBoundPct(hits, estimate.GamesWithData);
 
@@ -215,6 +252,9 @@ public static class HotBetsEndpoints
                     confidence,
                     record.Hits,
                     record.Graded,
+                    opener?.Line,
+                    openingOdds,
+                    lineMove,
                     injury.Status,
                     injury.Note
                 );
@@ -280,6 +320,7 @@ public static class HotBetsEndpoints
                 Line = c.Estimate.Line,
                 ConfidencePct = c.DisplayHitRatePct,
                 Odds = side == BetSide.Over ? c.Estimate.OverOdds : c.Estimate.UnderOdds,
+                LineMove = c.LineMove,
                 CreatedAt = DateTime.UtcNow
             });
             existing.Add(key);   // guards against duplicate candidates within this same batch

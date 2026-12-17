@@ -159,6 +159,7 @@ export function AccuracyPage() {
                 </CardContent>
               </Card>
               <SliceTable title="Over vs. Under" slices={data.bySide} />
+              <SliceTable title="By line movement" slices={data.byLineMove} />
               <SliceTable title="By market" slices={data.byMarket} />
             </>
           )}

@@ -62,6 +62,24 @@ function HotBetCard({ hb, developing }: { hb: HotBetEntry; developing: boolean }
             : e.estimatedHitRatePct !== null ? ' (opponent-adjusted)' : ''}
         </p>
 
+        {hb.openingLine !== null && (hb.lineMove === 'with' || hb.lineMove === 'against') && (
+          <p className="text-xs text-muted-foreground">
+            Opened {hb.side} {hb.openingLine} ({americanOdds(hb.openingOdds)}) → now {e.line} ({americanOdds(odds)}){' '}
+            <span
+              className={`ml-1 rounded px-1 py-0 text-[10px] font-semibold ${
+                hb.lineMove === 'with'
+                  ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                  : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
+              }`}
+              title={hb.lineMove === 'with'
+                ? 'The line or price has moved toward this side since it opened — money has been coming in on it'
+                : 'The line or price has moved away from this side since it opened — money has been coming in on the other side'}
+            >
+              {hb.lineMove === 'with' ? 'Market agrees' : 'Market against'}
+            </span>
+          </p>
+        )}
+
         {hb.trackRecordGraded > 0 && (
           <p className="text-xs text-muted-foreground" title="How the app's own past picks on this type of bet have graded out">
             Our past {hb.side}s on {e.marketLabel}: {hb.trackRecordHits}-{hb.trackRecordGraded - hb.trackRecordHits}

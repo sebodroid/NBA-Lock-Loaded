@@ -19,6 +19,7 @@ public class PredictionSnapshot
     public decimal ConfidencePct { get; set; }   // whatever headline number Hot Bets showed at the time
     public int? Odds { get; set; }               // American odds for Side at snapshot time — null on rows from before this was recorded
     public bool? Hit { get; set; }               // graded result once the game is final — null until then
+    public string? LineMove { get; set; }        // "with" / "against" / "none" vs. Side at snapshot time; null = not recorded (older rows)
     public DateTime CreatedAt { get; set; }
 
     public Game Game { get; set; } = null!;

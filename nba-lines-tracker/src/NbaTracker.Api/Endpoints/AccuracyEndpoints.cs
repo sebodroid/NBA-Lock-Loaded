@@ -28,7 +28,7 @@ public static class AccuracyEndpoints
         group.MapGet("/", GetAccuracyAsync);
     }
 
-    private sealed record GradedPick(string Side, string MarketKey, decimal ConfidencePct, bool Hit, int? Odds);
+    private sealed record GradedPick(string Side, string MarketKey, decimal ConfidencePct, bool Hit, int? Odds, string? LineMove);
 
     // GET /api/{sport}/accuracy
     private static async Task<IResult> GetAccuracyAsync(
@@ -50,7 +50,7 @@ public static class AccuracyEndpoints
         int pending = snapshots.Count(s => s.Hit is null);
         var graded = snapshots
             .Where(s => s.Hit is not null)
-            .Select(s => new GradedPick(s.Side.ToString(), s.MarketKey, s.ConfidencePct, s.Hit!.Value, s.Odds))
+            .Select(s => new GradedPick(s.Side.ToString(), s.MarketKey, s.ConfidencePct, s.Hit!.Value, s.Odds, s.LineMove))
             .ToList();
 
         var bucketResponses = Buckets.Select(b =>
@@ -72,11 +72,24 @@ public static class AccuracyEndpoints
             .OrderByDescending(s => s.Graded)
             .ToList();
 
+        // Only picks recorded since line movement started being tracked — older rows have
+        // no movement data, and lumping them in with "no move" would blur the comparison.
+        var byLineMove = graded.Where(g => g.LineMove is not null)
+            .GroupBy(g => g.LineMove!)
+            .Select(g => Slice(g.Key switch
+            {
+                "with" => "Market moved with us",
+                "against" => "Market moved against us",
+                _ => "No real move",
+            }, g.ToList()))
+            .OrderByDescending(s => s.Graded)
+            .ToList();
+
         return Results.Ok(new AccuracyResponse(
             snapshots.Count, graded.Count, pending, overall.Hits, overall.HitRatePct,
             bucketResponses,
             overall.Priced, overall.Units, overall.RoiPct,
-            bySide, byMarket
+            bySide, byMarket, byLineMove
         ));
     }
 

@@ -274,6 +274,10 @@ export interface HotBetEntry {
   // How the app's own past picks on this market + side have graded out
   trackRecordHits: number
   trackRecordGraded: number
+  // Opening price and how the market has moved since, relative to this side
+  openingLine: number | null
+  openingOdds: number | null
+  lineMove: 'with' | 'against' | 'none' | null
   injuryStatus: InjuryStatus
   injuryNote: string | null
 }

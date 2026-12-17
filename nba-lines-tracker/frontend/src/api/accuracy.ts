@@ -33,6 +33,7 @@ export interface AccuracyResponse {
   roiPct: number | null
   bySide: AccuracySlice[]
   byMarket: AccuracySlice[]
+  byLineMove: AccuracySlice[]
 }
 
 export function useAccuracy() {

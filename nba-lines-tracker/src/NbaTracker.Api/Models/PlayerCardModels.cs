@@ -114,6 +114,14 @@ public record HotBetEntry(
     int TrackRecordHits,
     int TrackRecordGraded,
 
+    // Where this prop opened (first price we recorded) and which way the market has moved
+    // since, relative to THIS side: "with" = the line/price moved toward our side (money
+    // came in on it), "against" = moved away (money on the other side), "none" = no
+    // meaningful move, null = no price history for this prop yet.
+    decimal? OpeningLine,
+    int? OpeningOdds,
+    string? LineMove,
+
     string? InjuryStatus,
     string? InjuryNote
 );

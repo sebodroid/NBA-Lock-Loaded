@@ -31,5 +31,6 @@ public record AccuracyResponse(
     decimal Units,
     decimal? RoiPct,
     List<AccuracySlice> BySide,
-    List<AccuracySlice> ByMarket
+    List<AccuracySlice> ByMarket,
+    List<AccuracySlice> ByLineMove
 );

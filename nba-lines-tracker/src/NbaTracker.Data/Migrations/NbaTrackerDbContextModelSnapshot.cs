@@ -573,6 +573,9 @@ namespace NbaTracker.Data.Migrations
                     b.Property<decimal>("Line")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("LineMove")
+                        .HasColumnType("text");
+
                     b.Property<string>("MarketKey")
                         .IsRequired()
                         .HasColumnType("text");
